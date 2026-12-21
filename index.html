@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Skyline Reflex Arena — 60-Second Booth Challenge</title>
+<meta name="description" content="A 60-second reaction and aim arena over an original neon skyline. Built for expo booths, big screens and touch.">
+<style>
+  :root{--bg:#070b18;--panel:#101830;--ink:#f2f6ff;--muted:#9db1dd;--cyan:#37e0ff;--gold:#ffd166;--pink:#ff5d8f;--green:#5df2a6;--line:#26366b}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:radial-gradient(1100px 550px at 85% -10%,#1d346e,transparent),var(--bg);color:var(--ink)}
+  .wrap{max-width:1180px;margin:0 auto;padding:18px 16px 34px}
+  header{display:flex;flex-wrap:wrap;gap:10px;align-items:end;justify-content:space-between;margin-bottom:12px}
+  h1{margin:0;font-size:clamp(28px,4.6vw,48px);letter-spacing:.5px}
+  h1 .sky{color:var(--cyan)} h1 .arena{color:var(--gold)}
+  .tag{color:var(--muted);font-size:clamp(14px,2vw,18px)}
+  .hud{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:12px 0}
+  @media(max-width:720px){.hud{grid-template-columns:repeat(3,1fr)}}
+  .stat{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 12px;text-align:center}
+  .stat .k{font-size:12px;letter-spacing:1.5px;color:var(--muted);text-transform:uppercase}
+  .stat .v{font-size:clamp(22px,3.4vw,34px);font-weight:800;line-height:1.15}
+  #timebar{height:12px;background:#0a1024;border:1px solid var(--line);border-radius:999px;overflow:hidden;margin-bottom:12px}
+  #timefill{height:100%;width:100%;background:linear-gradient(90deg,var(--pink),var(--gold),var(--green));transition:width .1s linear}
+  .stage{position:relative;border:1px solid var(--line);border-radius:18px;overflow:hidden;background:#0a1230;box-shadow:0 18px 50px rgba(0,0,0,.45)}
+  canvas{display:block;width:100%;height:auto;touch-action:none;cursor:crosshair}
+  .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:24px;background:rgba(5,8,20,.62);backdrop-filter:blur(2px)}
+  .overlay[hidden]{display:none}
+  .overlay h2{margin:0;font-size:clamp(28px,5vw,52px)}
+  .overlay p{margin:0;color:#d8e4ff;font-size:clamp(15px,2.2vw,20px);line-height:1.55;max-width:680px}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;justify-content:center;font-size:15px;color:#d8e4ff}
+  .dot{display:inline-block;width:16px;height:16px;border-radius:50%;vertical-align:-2px;margin-right:6px}
+  button{background:var(--cyan);color:#03202b;border:0;border-radius:13px;padding:14px 30px;font-size:clamp(17px,2.4vw,22px);font-weight:800;cursor:pointer}
+  button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line);padding:11px 18px;font-size:15px}
+  button:active{transform:scale(.98)}
+  .controls{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;align-items:center}
+  .controls .spacer{flex:1}
+  .below{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
+  @media(max-width:820px){.below{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px 18px}
+  .card h3{margin:0 0 10px;font-size:18px}
+  .card p,.card li{color:#d8e4ff;line-height:1.6;font-size:15px}
+  table{width:100%;border-collapse:collapse;font-size:15px}
+  td,th{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left}
+  th{color:var(--muted);font-size:12px;letter-spacing:1px;text-transform:uppercase}
+  td.score{font-weight:800;color:var(--gold)}
+  .saveRow{display:flex;gap:9px;margin-top:6px}
+  input{flex:1;background:#0a1024;border:1px solid var(--line);border-radius:11px;color:var(--ink);padding:12px;font-size:16px;min-width:0}
+  .phase{font-weight:800;color:var(--gold)}
+  footer{color:var(--muted);font-size:13px;margin-top:16px;line-height:1.7}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1><span class="sky">SKYLINE</span> REFLEX <span class="arena">ARENA</span></h1>
+      <div class="tag">60 seconds. One skyline. How fast are your hands?</div>
+    </div>
+    <div class="tag">Phase: <span class="phase" id="phase">Ready</span></div>
+  </header>
+
+  <div class="hud" aria-live="off">
+    <div class="stat"><div class="k">Time</div><div class="v" id="hudTime">60.0</div></div>
+    <div class="stat"><div class="k">Score</div><div class="v" id="hudScore">0</div></div>
+    <div class="stat"><div class="k">Combo</div><div class="v" id="hudCombo">×1</div></div>
+    <div class="stat"><div class="k">Accuracy</div><div class="v" id="hudAcc">—</div></div>
+    <div class="stat"><div class="k">Best</div><div class="v" id="hudBest">0</div></div>
+  </div>
+  <div id="timebar"><div id="timefill"></div></div>
+
+  <div class="stage">
+    <canvas id="game" width="960" height="540" aria-label="Skyline Reflex Arena game canvas"></canvas>
+    <div class="overlay" id="overlay">
+      <h2 id="ovTitle">Ready to play?</h2>
+      <p id="ovText">Tap the glowing orbs as fast as you can. Gold orbs are worth more, drones move,
+      and storm clouds are traps — hitting one costs points and breaks your combo. Chain hits to raise your multiplier up to ×5.</p>
+      <div class="legend">
+        <span><span class="dot" style="background:#37e0ff"></span>Orb +10</span>
+        <span><span class="dot" style="background:#ffd166"></span>Gold +50</span>
+        <span><span class="dot" style="background:#5df2a6"></span>Drone +30</span>
+        <span><span class="dot" style="background:#39415e;border:1px solid #8fa3d9"></span>Storm −40</span>
+      </div>
+      <div class="saveRow" id="saveRow" hidden style="width:min(520px,92%)">
+        <input id="playerName" maxlength="16" placeholder="Your name for the leaderboard" autocomplete="off">
+        <button id="saveScore" type="button" style="padding:12px 20px;font-size:16px">Save</button>
+      </div>
+      <button id="startBtn" type="button">▶ Start 60s challenge</button>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="ghost" id="pauseBtn" type="button">⏸ Pause (P)</button>
+    <button class="ghost" id="restartBtn" type="button">↻ Restart (R)</button>
+    <button class="ghost" id="soundBtn" type="button">🔊 Sound on</button>
+    <span class="spacer"></span>
+    <span class="tag">Mouse · Touch · Space to start/pause</span>
+  </div>
+
+  <div class="below">
+    <section class="card">
+      <h3>🏆 Booth leaderboard (this device)</h3>
+      <table><thead><tr><th>#</th><th>Player</th><th>Score</th><th>Accuracy</th><th>Date</th></tr></thead>
+      <tbody id="board"></tbody></table>
+      <p id="boardEmpty">No scores yet — be the first name on this screen.</p>
+    </section>
+    <section class="card">
+      <h3>How scoring works</h3>
+      <ul style="margin:0;padding-left:20px">
+        <li>Every 8 chained hits raises your multiplier, up to <b>×5</b>. A miss or a storm cloud resets it.</li>
+        <li>Targets shrink and spawn faster each phase: Warm-up → Rush → Frenzy → Final 15.</li>
+        <li>Your average reaction time is shown at the end — booth bragging rights included.</li>
+      </ul>
+      <p id="lastRun"></p>
+    </section>
+  </div>
+
+  <footer>Original artwork drawn in code — no third-party game assets. Single HTML file, works offline, leaderboard stored locally in your browser.</footer>
+</div>
+
+<script>
+"use strict";
+(function () {
+  var W = 960, H = 540, DURATION = 60;
+  var canvas = document.getElementById("game");
+  var ctx = canvas.getContext("2d");
+  var $ = function (id) { return document.getElementById(id); };
+
+  var state = "ready"; // ready | playing | paused | over
+  var targets = [], popups = [];
+  var score = 0, combo = 0, bestCombo = 0, shots = 0, hits = 0;
+  var reactionSum = 0, reactionCount = 0;
+  var startAt = 0, pauseStarted = 0, pausedTotal = 0, lastSpawn = 0, rafId = null;
+  var soundOn = true, audioCtx = null, pendingScore = null;
+
+  // Pre-generated original skyline (deterministic-ish, drawn in code).
+  var buildings = [], stars = [], seed = 42;
+  function rand() { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; }
+  (function buildCity() {
+    var x = -10;
+    while (x < W + 20) {
+      var bw = 46 + rand() * 74, bh = 90 + rand() * 210;
+      var windows = [];
+      for (var wy = H - bh + 14; wy < H - 16; wy += 18)
+        for (var wx = x + 8; wx < x + bw - 10; wx += 15)
+          if (rand() > 0.45) windows.push([wx, wy, rand() > 0.8]);
+      buildings.push({ x: x, w: bw, h: bh, windows: windows, shade: 10 + Math.floor(rand() * 14) });
+      x += bw + 4 + rand() * 14;
+    }
+    for (var i = 0; i < 130; i++) stars.push([rand() * W, rand() * 300, rand() * 1.6 + 0.4]);
+  })();
+
+  function phaseAt(elapsed) {
+    if (elapsed < 15) return { name: "Warm-up", spawnMs: 780, ttl: 1500, radius: 40 };
+    if (elapsed < 30) return { name: "Rush", spawnMs: 620, ttl: 1250, radius: 36 };
+    if (elapsed < 45) return { name: "Frenzy", spawnMs: 480, ttl: 1050, radius: 32 };
+    return { name: "Final 15", spawnMs: 380, ttl: 900, radius: 29 };
+  }
+  function multiplier() { return Math.min(5, 1 + Math.floor(combo / 8)); }
+  function elapsedNow(now) { return (now - startAt - pausedTotal) / 1000; }
+
+  function beep(freq, dur, type) {
+    if (!soundOn) return;
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = type || "sine"; o.frequency.value = freq;
+      g.gain.setValueAtTime(0.12, audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(); o.stop(audioCtx.currentTime + dur);
+    } catch (e) { /* audio is optional */ }
+  }
+
+  function spawn(now, phase) {
+    var roll = Math.random();
+    var type = roll < 0.12 ? "gold" : roll < 0.30 ? "drone" : roll < 0.46 ? "storm" : "orb";
+    var r = type === "gold" ? phase.radius * 0.62 : type === "storm" ? phase.radius * 1.05 : phase.radius;
+    var t = {
+      type: type, r: r,
+      x: 60 + Math.random() * (W - 120),
+      y: 70 + Math.random() * (H - 210),
+      born: now,
+      ttl: type === "gold" ? phase.ttl * 0.62 : phase.ttl,
+      vx: type === "drone" ? (Math.random() < 0.5 ? -1 : 1) * (1.6 + Math.random() * 1.8) : 0,
+      vy: type === "drone" ? (Math.random() - 0.5) * 1.6 : 0,
+      points: type === "gold" ? 50 : type === "drone" ? 30 : type === "storm" ? -40 : 10
+    };
+    targets.push(t);
+  }
+
+  function addPopup(x, y, text, color) {
+    popups.push({ x: x, y: y, text: text, color: color, born: performance.now() });
+  }
+
+  function draw(now) {
+    var sky = ctx.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, "#0a1440"); sky.addColorStop(0.55, "#14265e"); sky.addColorStop(1, "#2a1e52");
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = "#ffffff";
+    stars.forEach(function (s) { ctx.globalAlpha = 0.35 + 0.4 * Math.abs(Math.sin(now / 900 + s[0])); ctx.beginPath(); ctx.arc(s[0], s[1], s[2], 0, 7); ctx.fill(); });
+    ctx.globalAlpha = 1;
+    // Moon
+    ctx.fillStyle = "#f6ecd2"; ctx.beginPath(); ctx.arc(862, 72, 30, 0, 7); ctx.fill();
+    ctx.fillStyle = "#101c4a"; ctx.beginPath(); ctx.arc(848, 62, 26, 0, 7); ctx.fill();
+    // Skyline
+    buildings.forEach(function (b) {
+      ctx.fillStyle = "rgb(" + b.shade + "," + (b.shade + 8) + "," + (b.shade + 34) + ")";
+      ctx.fillRect(b.x, H - b.h, b.w, b.h);
+      b.windows.forEach(function (win) {
+        ctx.fillStyle = win[2] ? "#ffd166" : "#9fd8ff";
+        ctx.globalAlpha = 0.85; ctx.fillRect(win[0], win[1], 6, 8); ctx.globalAlpha = 1;
+      });
+    });
+    ctx.fillStyle = "rgba(55,224,255,0.16)"; ctx.fillRect(0, H - 6, W, 6);
+
+    targets.forEach(function (t) {
+      var age = (now - t.born) / t.ttl;
+      var scale = age < 0.14 ? 0.55 + (age / 0.14) * 0.45 : 1;
+      var r = t.r * scale;
+      ctx.save(); ctx.translate(t.x, t.y);
+      if (t.type === "storm") {
+        ctx.fillStyle = "#39415e";
+        [[-r * 0.55, 4, r * 0.55], [0, -r * 0.28, r * 0.72], [r * 0.55, 4, r * 0.55]].forEach(function (c) {
+          ctx.beginPath(); ctx.arc(c[0], c[1], c[2], 0, 7); ctx.fill();
+        });
+        ctx.fillStyle = "#ffd166";
+        ctx.beginPath();
+        ctx.moveTo(2, r * 0.25); ctx.lineTo(-r * 0.28, r * 0.85); ctx.lineTo(r * 0.08, r * 0.85);
+        ctx.lineTo(-r * 0.12, r * 1.25); ctx.lineTo(r * 0.42, r * 0.62); ctx.lineTo(r * 0.1, r * 0.62);
+        ctx.closePath(); ctx.fill();
+      } else {
+        var color = t.type === "gold" ? "#ffd166" : t.type === "drone" ? "#5df2a6" : "#37e0ff";
+        ctx.strokeStyle = color; ctx.lineWidth = 4; ctx.globalAlpha = 0.5;
+        ctx.beginPath(); ctx.arc(0, 0, r + 7 + Math.sin(now / 130) * 3, 0, 7); ctx.stroke();
+        ctx.globalAlpha = 1;
+        var g = ctx.createRadialGradient(-r * 0.3, -r * 0.3, r * 0.15, 0, 0, r);
+        g.addColorStop(0, "#ffffff"); g.addColorStop(0.45, color); g.addColorStop(1, "rgba(10,16,40,0.9)");
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.fill();
+        if (t.type === "drone") {
+          ctx.fillStyle = "#06281a";
+          ctx.beginPath(); ctx.moveTo(r * 0.55, 0); ctx.lineTo(-r * 0.4, -r * 0.38); ctx.lineTo(-r * 0.4, r * 0.38); ctx.closePath(); ctx.fill();
+        } else {
+          ctx.fillStyle = "rgba(4,20,32,0.85)";
+          ctx.font = "800 " + Math.round(r * 0.72) + "px system-ui, sans-serif";
+          ctx.textAlign = "center"; ctx.textBaseline = "middle";
+          ctx.fillText(t.type === "gold" ? "50" : "10", 0, 1);
+        }
+      }
+      // Remaining-life ring
+      ctx.strokeStyle = "rgba(255,255,255,0.75)"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(0, 0, r + 13, -Math.PI / 2, -Math.PI / 2 + (1 - age) * Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    });
+
+    popups = popups.filter(function (p) { return now - p.born < 750; });
+    popups.forEach(function (p) {
+      var k = (now - p.born) / 750;
+      ctx.globalAlpha = 1 - k; ctx.fillStyle = p.color;
+      ctx.font = "800 26px system-ui, sans-serif"; ctx.textAlign = "center";
+      ctx.fillText(p.text, p.x, p.y - k * 46); ctx.globalAlpha = 1;
+    });
+  }
+
+  function updateHud(remaining) {
+    $("hudTime").textContent = Math.max(0, remaining).toFixed(1);
+    $("hudScore").textContent = score;
+    $("hudCombo").textContent = "×" + multiplier() + (combo ? " · " + combo : "");
+    $("hudAcc").textContent = shots ? Math.round((hits / shots) * 100) + "%" : "—";
+    $("timefill").style.width = (Math.max(0, remaining) / DURATION * 100) + "%";
+  }
+
+  function loop(now) {
+    if (state !== "playing") return;
+    var elapsed = elapsedNow(now);
+    var remaining = DURATION - elapsed;
+    if (remaining <= 0) { finish(); return; }
+    var phase = phaseAt(elapsed);
+    $("phase").textContent = phase.name;
+    if (now - lastSpawn >= phase.spawnMs && targets.length < 6) { spawn(now, phase); lastSpawn = now; }
+    targets = targets.filter(function (t) {
+      if (now - t.born > t.ttl) {
+        if (t.type !== "storm") { combo = 0; addPopup(t.x, t.y, "MISS", "#ff5d8f"); }
+        return false;
+      }
+      t.x += t.vx; t.y += t.vy;
+      if (t.x < t.r + 8 || t.x > W - t.r - 8) t.vx *= -1;
+      if (t.y < t.r + 8 || t.y > H - 130) t.vy *= -1;
+      t.x = Math.max(t.r, Math.min(W - t.r, t.x));
+      t.y = Math.max(t.r, Math.min(H - 110, t.y));
+      return true;
+    });
+    draw(now);
+    updateHud(remaining);
+    rafId = requestAnimationFrame(loop);
+  }
+
+  function start() {
+    targets = []; popups = [];
+    score = 0; combo = 0; bestCombo = 0; shots = 0; hits = 0;
+    reactionSum = 0; reactionCount = 0; pendingScore = null;
+    pausedTotal = 0; startAt = performance.now(); lastSpawn = 0;
+    state = "playing";
+    $("overlay").hidden = true;
+    $("saveRow").hidden = true;
+    $("phase").textContent = "Warm-up";
+    beep(660, 0.12, "triangle");
+    cancelAnimationFrame(rafId);
+    rafId = requestAnimationFrame(loop);
+  }
+
+  function pauseToggle() {
+    if (state === "playing") {
+      state = "paused"; pauseStarted = performance.now();
+      cancelAnimationFrame(rafId);
+      $("ovTitle").textContent = "Paused";
+      $("ovText").textContent = "Take a breath. The skyline waits for no one — except now.";
+      $("startBtn").textContent = "▶ Resume";
+      $("saveRow").hidden = true;
+      $("overlay").hidden = false;
+    } else if (state === "paused") {
+      pausedTotal += performance.now() - pauseStarted;
+      // Shift target birth times so the pause does not expire them.
+      var shift = performance.now() - pauseStarted;
+      targets.forEach(function (t) { t.born += shift; });
+      state = "playing";
+      $("overlay").hidden = true;
+      rafId = requestAnimationFrame(loop);
+    }
+  }
+
+  function finish() {
+    state = "over";
+    cancelAnimationFrame(rafId);
+    targets = []; draw(performance.now()); updateHud(0);
+    var acc = shots ? Math.round((hits / shots) * 100) : 0;
+    var avg = reactionCount ? Math.round(reactionSum / reactionCount) : 0;
+    pendingScore = { score: score, accuracy: acc };
+    $("phase").textContent = "Finished";
+    $("ovTitle").textContent = "Time! Score " + score;
+    $("ovText").textContent = "Accuracy " + acc + "% · best combo " + bestCombo +
+      (avg ? " · average reaction " + avg + " ms" : "") +
+      ". Save your name to the booth leaderboard, or run it back.";
+    $("lastRun").textContent = "Last run: " + score + " points, " + acc + "% accuracy, best combo " + bestCombo +
+      (avg ? ", average reaction " + avg + " ms." : ".");
+    $("startBtn").textContent = "▶ Play again";
+    $("saveRow").hidden = false;
+    $("overlay").hidden = false;
+    beep(880, 0.18, "triangle"); setTimeout(function () { beep(1174, 0.22, "triangle"); }, 140);
+  }
+
+  function shoot(clientX, clientY) {
+    if (state !== "playing") return;
+    var rect = canvas.getBoundingClientRect();
+    var x = (clientX - rect.left) * (W / rect.width);
+    var y = (clientY - rect.top) * (H / rect.height);
+    shots++;
+    // Topmost (most recently spawned) target first.
+    for (var i = targets.length - 1; i >= 0; i--) {
+      var t = targets[i];
+      var dx = x - t.x, dy = y - t.y;
+      if (dx * dx + dy * dy <= Math.pow(t.r + 10, 2)) {
+        targets.splice(i, 1);
+        var now = performance.now();
+        if (t.type === "storm") {
+          score = Math.max(0, score + t.points);
+          combo = 0;
+          addPopup(t.x, t.y, "−40 STORM!", "#ff5d8f");
+          beep(160, 0.22, "sawtooth");
+        } else {
+          hits++; combo++; bestCombo = Math.max(bestCombo, combo);
+          var gained = t.points * multiplier();
+          score += gained;
+          reactionSum += now - t.born; reactionCount++;
+          addPopup(t.x, t.y, "+" + gained, t.type === "gold" ? "#ffd166" : "#5df2a6");
+          beep(t.type === "gold" ? 1320 : 880 + combo * 18, 0.1, "sine");
+        }
+        updateHud(DURATION - elapsedNow(now));
+        return;
+      }
+    }
+    combo = 0;
+    addPopup(x, y, "MISS", "#ff5d8f");
+    beep(220, 0.09, "square");
+    updateHud(DURATION - elapsedNow(performance.now()));
+  }
+
+  canvas.addEventListener("pointerdown", function (e) { e.preventDefault(); shoot(e.clientX, e.clientY); });
+  $("startBtn").addEventListener("click", function () { if (state === "paused") pauseToggle(); else start(); });
+  $("pauseBtn").addEventListener("click", pauseToggle);
+  $("restartBtn").addEventListener("click", start);
+  $("soundBtn").addEventListener("click", function () {
+    soundOn = !soundOn;
+    $("soundBtn").textContent = soundOn ? "🔊 Sound on" : "🔇 Sound off";
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
+    if (e.code === "Space") { e.preventDefault(); if (state === "playing" || state === "paused") pauseToggle(); else start(); }
+    if (e.key === "p" || e.key === "P") pauseToggle();
+    if (e.key === "r" || e.key === "R") start();
+  });
+
+  // Local leaderboard
+  var KEY = "skylineReflexArena.scores.v1";
+  function loadScores() {
+    try { return JSON.parse(localStorage.getItem(KEY) || "[]"); } catch (e) { return []; }
+  }
+  function renderBoard() {
+    var rows = loadScores().slice(0, 10);
+    var body = $("board"); body.innerHTML = "";
+    $("boardEmpty").hidden = rows.length > 0;
+    $("hudBest").textContent = rows.length ? rows[0].score : 0;
+    rows.forEach(function (r, i) {
+      var tr = document.createElement("tr");
+      [String(i + 1), r.name, String(r.score), r.accuracy + "%", r.date].forEach(function (v, j) {
+        var td = document.createElement("td");
+        if (j === 2) td.className = "score";
+        td.textContent = v; tr.appendChild(td);
+      });
+      body.appendChild(tr);
+    });
+  }
+  $("saveScore").addEventListener("click", function () {
+    if (!pendingScore) return;
+    var name = $("playerName").value.trim() || "Anonymous";
+    var rows = loadScores();
+    rows.push({ name: name.slice(0, 16), score: pendingScore.score, accuracy: pendingScore.accuracy,
+                date: new Date().toISOString().slice(0, 10) });
+    rows.sort(function (a, b) { return b.score - a.score; });
+    try { localStorage.setItem(KEY, JSON.stringify(rows.slice(0, 50))); } catch (e) { /* storage optional */ }
+    pendingScore = null;
+    $("saveRow").hidden = true;
+    renderBoard();
+  });
+
+  renderBoard();
+  draw(performance.now());
+  updateHud(DURATION);
+})();
+</script>
+</body>
+</html>
